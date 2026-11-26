@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eierprognose Dashboard</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --surface: #ffffff; --soft: #f1eee6; --ink: #17211b; --muted: #55645c;
+    --line: #dfe5df; --accent: #1f5b45; --accent-ink: #ffffff; --mark: #1f5b45; --ref: #6b7a72;
+    --warn-bg: #f8e4e1; --warn-ink: #7c2b22; --info-bg: #e6eef8; --info-ink: #1d4470;
+    --good-bg: #dcefe4; --good-ink: #185a39; --mid-bg: #fff0cf; --mid-ink: #6f4500;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141a17; --surface: #1c2420; --soft: #232c27; --ink: #edf1ee; --muted: #a9b5ae;
+      --line: #33403a; --accent: #7cc4a6; --accent-ink: #10201a; --mark: #7cc4a6; --ref: #a9b5ae;
+      --warn-bg: #43221e; --warn-ink: #f4c6be; --info-bg: #1d2e44; --info-ink: #c5daf3;
+      --good-bg: #1d3a2b; --good-ink: #bfe7d0; --mid-bg: #40321a; --mid-ink: #f2d9a6;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+  header.top .wrap { padding-top: 20px; }
+  h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.02em; }
+  h2 { font-size: 1.25rem; margin: 32px 0 8px; letter-spacing: -.01em; }
+  h3 { font-size: 1rem; margin: 0 0 8px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  .small { font-size: .875rem; }
+  nav.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 14px; }
+  nav.tabs button { font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 12px; cursor: pointer; }
+  nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  main.wrap { padding: 24px 16px 48px; }
+  .notice { border-radius: 8px; padding: 12px 14px; margin: 0 0 14px; }
+  .notice.info { background: var(--info-bg); color: var(--info-ink); }
+  .notice.warn { background: var(--warn-bg); color: var(--warn-ink); }
+  .grid { display: grid; gap: 12px; }
+  .grid.three { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+  .grid.two { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+  .grid.stats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  .hero { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .hero .label { font-size: .85rem; font-weight: 600; }
+  .value { font-size: 1.9rem; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+  .value.sm { font-size: 1.4rem; }
+  .label { color: inherit; font-size: .875rem; }
+  .card:not(.hero) .label { color: var(--muted); }
+  .pill { display: inline-block; font-size: .8rem; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
+  .pill.good { background: var(--good-bg); color: var(--good-ink); }
+  .pill.mid { background: var(--mid-bg); color: var(--mid-ink); }
+  .pill.weak { background: var(--warn-bg); color: var(--warn-ink); }
+  dl.facts { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0 0; font-size: .925rem; }
+  dl.facts dt { color: var(--muted); }
+  dl.facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: .925rem; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .8rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.selected td { background: var(--soft); }
+  button.link { font: inherit; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; margin-bottom: 14px; }
+  label.field { display: grid; gap: 4px; font-size: .875rem; color: var(--muted); }
+  select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; max-width: 100%; }
+  .segmented { display: flex; flex-wrap: wrap; gap: 4px; }
+  .segmented button { font: inherit; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .chart { position: relative; width: 100%; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart text { font-size: 12px; fill: var(--muted); }
+  .chart .grid-line { stroke: var(--line); stroke-width: 1; }
+  .chart .baseline { stroke: var(--ref); stroke-width: 1; }
+  .chart .bar { fill: var(--mark); }
+  .chart .line { fill: none; stroke: var(--mark); stroke-width: 2; stroke-linejoin: round; }
+  .chart .ref { stroke: var(--ref); stroke-width: 2; stroke-dasharray: 6 5; }
+  .chart .cross { stroke: var(--ref); stroke-width: 1; }
+  .chart .dot { fill: var(--mark); stroke: var(--surface); stroke-width: 2; }
+  .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .8rem; border-radius: 6px; padding: 5px 8px; white-space: nowrap; transform: translate(-50%, calc(-100% - 8px)); z-index: 2; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .85rem; color: var(--muted); margin: 0 0 6px; }
+  .legend i { display: inline-block; width: 22px; vertical-align: middle; margin-right: 6px; border-top: 2px solid var(--mark); }
+  .legend i.dashed { border-top: 2px dashed var(--ref); }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  footer { border-top: 1px solid var(--line); padding: 16px 0 32px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 480px) { .value { font-size: 1.5rem; } .value.sm { font-size: 1.2rem; } }
+  @media print { nav.tabs, .controls { display: none; } [role="tabpanel"][hidden] { display: block !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Bedarfsprognose Ostersaison</h1>
+    <p class="muted small" id="stand"></p>
+    <nav class="tabs" role="tablist" aria-label="Bereiche">
+      <button role="tab" id="tab-ueberblick" aria-controls="ueberblick" aria-selected="true">Überblick</button>
+      <button role="tab" id="tab-kunden" aria-controls="kunden" aria-selected="false">Kunden</button>
+      <button role="tab" id="tab-wechsel" aria-controls="wechsel" aria-selected="false">Wechselkunden Artikel 44</button>
+      <button role="tab" id="tab-hilfe" aria-controls="hilfe" aria-selected="false">So liest du die Zahlen</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section role="tabpanel" id="ueberblick" aria-labelledby="tab-ueberblick">
+    <div id="daten-hinweis"></div>
+    <h2 style="margin-top:0">Wie verlässlich sind die Prognosen?</h2>
+    <p class="muted">Die Abweichungen stammen aus der Prüfung an vergangenen Saisons, jeweils nur mit dem damals vorhandenen Wissen.</p>
+    <div class="grid three" id="gruppen-karten"></div>
+    <h2>Gesamtmenge aller Kunden je Saison</h2>
+    <p class="muted">Selbst beschaffte Eier. Zahlen je Gruppe mit eigener Skala, weil sich die Mengen stark unterscheiden.</p>
+    <div class="grid two" id="gesamt-charts"></div>
+    <h2>Noch offener Bedarf zum Einkaufsstichtag</h2>
+    <div class="grid two" id="einkauf-karten"></div>
+    <p class="muted small" id="einkauf-text" style="margin-top:10px"></p>
+  </section>
+
+  <section role="tabpanel" id="kunden" aria-labelledby="tab-kunden" hidden>
+    <div class="controls">
+      <div>
+        <div class="muted small" style="margin-bottom:4px">Produktgruppe</div>
+        <div class="segmented" id="gruppen-wahl" role="group" aria-label="Produktgruppe"></div>
+      </div>
+      <label class="field">Kunde
+        <select id="kunden-wahl"></select>
+      </label>
+    </div>
+    <div id="kunde-hinweis"></div>
+    <div class="grid stats" id="kunde-zahlen"></div>
+    <p id="kunde-text" style="margin-top:12px"></p>
+
+    <div class="grid two" style="margin-top:16px">
+      <div class="card"><h3>Menge in früheren Saisons</h3><div class="chart" id="chart-historie"></div></div>
+      <div class="card"><h3>Wann wird die erwartete Menge bestellt?</h3><div class="chart" id="chart-fenster"></div></div>
+    </div>
+    <h2>Zeitfenster im Detail</h2>
+    <div class="table-wrap"><table id="fenster-tabelle"></table></div>
+    <p class="muted small" style="margin-top:8px">Genaue Bestellwochen lassen sich nicht vorhersagen. Die Fenster dienen der groben Kapazitätsplanung und sind keine Zusage.</p>
+
+    <h2>Rückblick: Wie gut hätte die Schätzung in früheren Saisons gepasst?</h2>
+    <p class="muted">Woche für Woche, jeweils nur mit den damals bekannten Bestellungen. Rechts liegt Ostern. Sprünge entstehen, wenn das Verfahren beginnt, Bestellungen einzurechnen.</p>
+    <div class="legend"><span><i></i>Schätzung</span><span><i class="dashed"></i>tatsächliche Saisonmenge</span></div>
+    <div class="grid three" id="rueckblick"></div>
+
+    <h2 id="liste-titel"></h2>
+    <div class="table-wrap"><table id="kunden-tabelle"></table></div>
+  </section>
+
+  <section role="tabpanel" id="wechsel" aria-labelledby="tab-wechsel" hidden>
+    <h2 style="margin-top:0">Wo eine Nachfrage hilft und wo nicht</h2>
+    <p id="wechsel-text"></p>
+    <div class="table-wrap"><table id="wechsel-tabelle"></table></div>
+    <p class="muted small" style="margin-top:8px">Werte gerundet. Die Höchstmenge zeigt, um wie viele Eier es bei Artikel 44 bisher höchstens ging. Der Anteil misst die Summe der Änderungen je Kunde von Saison zu Saison.</p>
+  </section>
+
+  <section role="tabpanel" id="hilfe" aria-labelledby="tab-hilfe" hidden>
+    <div class="grid two">
+      <div class="card"><h3>Abweichung</h3><p>Summe aller Abweichungen geteilt durch die tatsächlich bestellte Menge. 20 % heißt: Bei 100.000 bestellten Eiern lag die Prognose in Summe um 20.000 daneben. Die Annahme „es wird nichts bestellt“ erreicht 100 %.</p></div>
+      <div class="card"><h3>Spanne</h3><p>In etwa acht von zehn vergangenen Fällen lag die tatsächliche Menge in diesem Bereich. Eine Untergrenze von 0 heißt, dass mehr als jeder zehnte Kunde am Ende gar nicht bestellt hat. Die Spanne ist kein Versprechen.</p></div>
+      <div class="card"><h3>Kundentyp</h3><p><b>stabil:</b> kauft regelmäßig in ähnlicher Menge. <b>schwankend:</b> Kauflücken oder große Ausschläge. <b>neu:</b> erst eine Saison Kunde.</p></div>
+      <div class="card"><h3>Aussagequalität je Kunde</h3><p>Abweichung bei diesem Kunden in früheren Saisons: <b>gut</b> bis 15 %, <b>mittel</b> bis 25 %, <b>schwach</b> darüber. <b>Zu wenig Historie</b> heißt weniger als fünf prüfbare Saisons. <b>Nicht belastbar</b> gilt für die ganze Produktgruppe.</p></div>
+      <div class="card"><h3>Zahlen sind gerundet</h3><p>Prognosen sind auf drei Stellen gerundet, weil eine Angabe auf das einzelne Ei eine Genauigkeit vortäuschen würde, die es nicht gibt.</p></div>
+      <div class="card"><h3>Was die Zahlen nicht wissen</h3><p>Alle Verfahren schreiben die Vergangenheit fort. Neue Großkunden, Kundenverluste, Vorbestellungen und Rahmenverträge kennen sie nicht. Zeitbasis ist das Rechnungsdatum.</p></div>
+      <div class="card"><h3>Stand dieser Datei</h3><p>Die Datei ist eine Momentaufnahme und wird nach einem neuen Datenexport neu erstellt. Sie aktualisiert sich nicht von selbst und sendet keine Daten.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap muted small">Momentaufnahme: Neue Bestellungen erscheinen erst nach einem neuen Datenexport.</div>
+</footer>
+
+<script id="daten" type="application/json">__DATA__</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("daten").textContent);
+  var state = { gruppe: 0, kunde: 0 };
+  var de = new Intl.NumberFormat("de-DE");
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      if (key === "text") node.textContent = attrs[key];
+      else if (key === "class") node.className = attrs[key];
+      else node.setAttribute(key, attrs[key]);
+    });
+    (children || []).forEach(function (child) { node.appendChild(child); });
+    return node;
+  }
+  // Prognosen auf drei Stellen, damit keine Scheingenauigkeit entsteht.
+  function rund(value) {
+    if (value === null || value === undefined || !isFinite(value)) return "–";
+    if (value === 0) return "0";
+    var scale = Math.pow(10, Math.floor(Math.log10(Math.abs(value))) - 2);
+    return de.format(Math.round(value / scale) * scale);
+  }
+  function mio(value) {
+    if (value >= 1e6) return (value / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " Mio.";
+    if (value >= 1e3) return de.format(Math.round(value / 1e3)) + " Tsd.";
+    return de.format(Math.round(value));
+  }
+  function pct(value) {
+    return value === null || value === undefined ? "–" : Math.round(value * 100) + " %";
+  }
+  function datum(iso, jahr) {
+    var p = iso.split("-");
+    return p[2] + "." + p[1] + "." + (jahr ? p[0] : "");
+  }
+  function pillClass(text) {
+    if (text === "gut" || text === "brauchbar") return "pill good";
+    if (text === "mittel" || text === "grobe Orientierung") return "pill mid";
+    return "pill weak";
+  }
+  function table(target, headers, rows) {
+    target.textContent = "";
+    var head = el("tr");
+    headers.forEach(function (h) { head.appendChild(el("th", { text: h.t, class: h.num ? "num" : "" })); });
+    target.appendChild(el("thead", {}, [head]));
+    var body = el("tbody");
+    rows.forEach(function (row) {
+      var tr = el("tr", row.cls ? { class: row.cls } : {});
+      row.cells.forEach(function (cell, i) {
+        var td = el("td", headers[i].num ? { class: "num" } : {});
+        if (cell instanceof Node) td.appendChild(cell); else td.textContent = cell;
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    target.appendChild(body);
+  }
+
+  /* Diagramme: reines SVG, damit die Datei ohne Internet funktioniert. */
+  var NS = "http://www.w3.org/2000/svg";
+  function svg(tag, attrs, text) {
+    var node = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function niceMax(value) {
+    if (value <= 0) return 1;
+    var power = Math.pow(10, Math.floor(Math.log10(value)));
+    var steps = [1, 2, 2.5, 5, 10];
+    for (var i = 0; i < steps.length; i++) if (steps[i] * power >= value) return steps[i] * power;
+    return 10 * power;
+  }
+  function tooltip(box) {
+    var tip = el("div", { class: "tip", hidden: "hidden" });
+    box.appendChild(tip);
+    return {
+      show: function (x, y, text) { tip.textContent = text; tip.hidden = false; tip.style.left = x + "px"; tip.style.top = y + "px"; },
+      hide: function () { tip.hidden = true; }
+    };
+  }
+  function yAxis(root, W, top, plotH, left, maxValue) {
+    [0, 0.5, 1].forEach(function (share) {
+      var y = top + plotH * (1 - share);
+      if (share > 0) root.appendChild(svg("line", { class: "grid-line", x1: left, x2: W, y1: y, y2: y }));
+      root.appendChild(svg("text", { x: left - 6, y: y + 4, "text-anchor": "end" }, share === 0 ? "0" : mio(maxValue * share)));
+    });
+  }
+  function barChart(box, items) {
+    box.textContent = "";
+    if (!items.length) { box.appendChild(el("p", { class: "muted", text: "Keine Werte vorhanden." })); return; }
+    var W = Math.max(box.clientWidth, 260), H = 210, left = 62, top = 8, bottom = 44, plotH = H - top - bottom;
+    var plotW = W - left, slot = plotW / items.length, barW = Math.min(slot * 0.68, 46);
+    var maxValue = niceMax(Math.max.apply(null, items.map(function (i) { return i.wert; })));
+    var root = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": box.dataset.titel || "Balkendiagramm" });
+    yAxis(root, W, top, plotH, left, maxValue);
+    var labelStep = slot < 52 ? 2 : 1;
+    var tip = tooltip(box);
+    items.forEach(function (item, i) {
+      var h = plotH * item.wert / maxValue, x = left + slot * i + (slot - barW) / 2, y = top + plotH - h;
+      var r = Math.min(4, h, barW / 2);
+      if (h > 0) root.appendChild(svg("path", { class: "bar", d: "M" + x + " " + (top + plotH) + "V" + (y + r) + "Q" + x + " " + y + " " + (x + r) + " " + y + "H" + (x + barW - r) + "Q" + (x + barW) + " " + y + " " + (x + barW) + " " + (y + r) + "V" + (top + plotH) + "Z" }));
+      if (i % labelStep === 0) {
+        var parts = item.label.split("|");
+        parts.forEach(function (part, line) {
+          root.appendChild(svg("text", { x: left + slot * i + slot / 2, y: top + plotH + 16 + line * 14, "text-anchor": "middle" }, part));
+        });
+      }
+      var hit = svg("rect", { x: left + slot * i, y: top, width: slot, height: plotH, fill: "transparent" });
+      function on() { tip.show(left + slot * i + slot / 2, Math.max(y, 24), item.tipp); }
+      hit.addEventListener("pointerenter", on);
+      hit.addEventListener("pointermove", on);
+      hit.addEventListener("pointerleave", tip.hide);
+      root.appendChild(hit);
+    });
+    root.appendChild(svg("line", { class: "baseline", x1: left, x2: W, y1: top + plotH, y2: top + plotH }));
+    box.appendChild(root);
+  }
+  function lineChart(box, season, maxValue) {
+    box.textContent = "";
+    var W = Math.max(box.clientWidth, 230), H = 190, left = 58, right = 8, top = 8, bottom = 30, plotH = H - top - bottom;
+    var points = season.punkte, first = points[0].woche, last = points[points.length - 1].woche;
+    function X(week) { return left + (W - left - right) * (first - week) / Math.max(first - last, 1); }
+    function Y(value) { return top + plotH * (1 - value / maxValue); }
+    var root = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Schätzung gegenüber tatsächlicher Menge, Saison " + season.saison });
+    yAxis(root, W - right, top, plotH, left, maxValue);
+    [first, 12, 6, last].forEach(function (week) {
+      if (week > first || week < last) return;
+      root.appendChild(svg("text", { x: X(week), y: H - 10, "text-anchor": "middle" }, week === last ? week + " W." : String(week)));
+    });
+    root.appendChild(svg("line", { class: "baseline", x1: left, x2: W - right, y1: top + plotH, y2: top + plotH }));
+    root.appendChild(svg("line", { class: "ref", x1: left, x2: W - right, y1: Y(season.ist), y2: Y(season.ist) }));
+    var d = points.map(function (p, i) { return (i ? "L" : "M") + X(p.woche).toFixed(1) + " " + Y(p.wert).toFixed(1); }).join("");
+    root.appendChild(svg("path", { class: "line", d: d }));
+    var cross = svg("line", { class: "cross", y1: top, y2: top + plotH, visibility: "hidden" });
+    var dot = svg("circle", { class: "dot", r: 5, visibility: "hidden" });
+    root.appendChild(cross); root.appendChild(dot);
+    var tip = tooltip(box);
+    var hit = svg("rect", { x: left, y: top, width: W - left - right, height: plotH, fill: "transparent" });
+    hit.addEventListener("pointermove", function (event) {
+      var rect = root.getBoundingClientRect(), x = (event.clientX - rect.left) * W / rect.width;
+      var nearest = points.reduce(function (best, p) { return Math.abs(X(p.woche) - x) < Math.abs(X(best.woche) - x) ? p : best; }, points[0]);
+      cross.setAttribute("x1", X(nearest.woche)); cross.setAttribute("x2", X(nearest.woche)); cross.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", X(nearest.woche)); dot.setAttribute("cy", Y(nearest.wert)); dot.setAttribute("visibility", "visible");
+      var px = X(nearest.woche) * rect.width / W;
+      tip.show(Math.min(Math.max(px, 90), rect.width - 90), Y(nearest.wert) * rect.height / H, nearest.woche + " Wochen vor Ostern: " + rund(nearest.wert) + " Eier");
+    });
+    hit.addEventListener("pointerleave", function () { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tip.hide(); });
+    root.appendChild(hit);
+    box.appendChild(root);
+  }
+
+  /* Überblick */
+  function renderOverview() {
+    var hinweis = $("daten-hinweis");
+    hinweis.textContent = "";
+    var kunde = D.gruppen[0] && D.gruppen[0].kunden[0];
+    if (kunde && kunde.stufe === "noch keine Daten") {
+      hinweis.appendChild(el("div", { class: "notice info", text: "Für die laufende Saison liegen noch keine Bestellungen vor. Alle Zahlen sind deshalb Vorabprognosen aus den Vorjahren. „Bisher bestellt“ steht auf 0, weil Daten fehlen, nicht weil nichts bestellt wurde." }));
+    }
+    var karten = $("gruppen-karten");
+    karten.textContent = "";
+    D.gruppen.forEach(function (g) {
+      var card = el("div", { class: "card" });
+      card.appendChild(el("h3", { text: g.name }));
+      card.appendChild(el("span", { class: pillClass(g.einschaetzung), text: g.einschaetzung }));
+      var dl = el("dl", { class: "facts" });
+      [["Prognose Top " + D.k + ", Summe", mio(g.summe.summe_eier)],
+       ["Spanne", mio(g.summe.summe_untere_grenze) + " bis " + mio(g.summe.summe_obere_grenze)],
+       ["Abweichung je Kunde", pct(g.fehler_je_kunde)],
+       ["Abweichung Summe Top " + D.k, pct(g.fehler_summe)],
+       ["Zeitpunkt, je 4 Wochen", pct(g.fehler_zeitpunkt)]].forEach(function (row) {
+        dl.appendChild(el("dt", { text: row[0] })); dl.appendChild(el("dd", { text: row[1] }));
+      });
+      card.appendChild(dl);
+      var button = el("button", { class: "link small", text: "Kunden ansehen", style: "margin-top:10px" });
+      button.addEventListener("click", function () { state.gruppe = D.gruppen.indexOf(g); state.kunde = 0; showTab("kunden"); });
+      card.appendChild(button);
+      karten.appendChild(card);
+    });
+    var charts = $("gesamt-charts");
+    charts.textContent = "";
+    // Erst alle Karten einfügen, dann zeichnen: Die Breite steht erst fest, wenn
+    // das Raster vollständig ist.
+    var zeichnen = [];
+    D.gruppen.filter(function (g) { return g.beschaffung; }).forEach(function (g) {
+      var card = el("div", { class: "card" });
+      card.appendChild(el("h3", { text: g.name }));
+      var box = el("div", { class: "chart", "data-titel": "Gesamtmenge je Saison, " + g.name });
+      card.appendChild(box);
+      var fehler = g.fehler_gesamtmenge;
+      card.appendChild(el("p", { class: "muted small", style: "margin:8px 0 0", text: g.nicht_belastbar
+        ? "Einzelne Großaufträge bestimmen die Saison. Eine verlässliche Gesamtschätzung ist nicht möglich (Abweichung von „wie letzte Saison“ im Mittel " + pct(fehler.mittel) + ")."
+        : "Die einfache Schätzung „wie letzte Saison“ lag im Mittel " + pct(fehler.mittel) + " daneben, im schlechtesten Jahr " + pct(fehler.maximal) + "." }));
+      charts.appendChild(card);
+      zeichnen.push(function () {
+        barChart(box, g.gesamtmengen.map(function (s) { return { label: s.saison, wert: s.eier, tipp: s.saison + ": " + rund(s.eier) + " Eier" }; }));
+      });
+    });
+    zeichnen.forEach(function (draw) { draw(); });
+    var einkauf = $("einkauf-karten");
+    einkauf.textContent = "";
+    D.einkauf.forEach(function (e) {
+      var card = el("div", { class: "card" });
+      card.appendChild(el("div", { class: "label", text: e.gruppe }));
+      card.appendChild(el("div", { class: "value sm", text: "rund " + mio(e.rest) + " Eier" }));
+      card.appendChild(el("div", { class: "muted small", text: "Stichtag " + datum(e.stichtag, true) + ", Basis: " + (e.bestand_bekannt ? "aktueller Bestellstand" : "Durchschnitt der letzten drei Saisons") }));
+      einkauf.appendChild(card);
+    });
+    if (D.einkauf.length) {
+      var e = D.einkauf[0];
+      $("einkauf-text").textContent = "Eier, die am " + datum(e.stichtag, true) + " gekauft werden, sind nach der Reifezeit ab dem " + datum(e.faerbbar_ab, true) + " färbbar; letzter Verkaufstag ist der " + datum(e.letzter_verkaufstag, true) + ". Lohnfärben ist nicht enthalten, weil dort die Eier vom Kunden kommen.";
+    }
+  }
+
+  /* Kunden */
+  function renderGroupButtons() {
+    var box = $("gruppen-wahl");
+    box.textContent = "";
+    D.gruppen.forEach(function (g, i) {
+      var b = el("button", { text: g.name, "aria-pressed": String(i === state.gruppe) });
+      b.addEventListener("click", function () { state.gruppe = i; state.kunde = 0; renderCustomers(); });
+      box.appendChild(b);
+    });
+    var select = $("kunden-wahl");
+    select.textContent = "";
+    D.gruppen[state.gruppe].kunden.forEach(function (k, i) {
+      select.appendChild(el("option", { value: i, text: "Rang " + k.rang + ": Kunde " + k.nummer + " (" + k.typ + ")" }));
+    });
+    select.value = state.kunde;
+  }
+  function stat(label, value, sub, hero) {
+    var card = el("div", { class: "card" + (hero ? " hero" : "") });
+    card.appendChild(el("div", { class: "label", text: label }));
+    card.appendChild(el("div", { class: "value" + (hero ? "" : " sm"), text: value }));
+    if (sub) card.appendChild(el("div", { class: "small" + (hero ? "" : " muted"), text: sub }));
+    return card;
+  }
+  function renderCustomers() {
+    renderGroupButtons();
+    var g = D.gruppen[state.gruppe], k = g.kunden[state.kunde];
+    var hinweis = $("kunde-hinweis");
+    hinweis.textContent = "";
+    if (g.nicht_belastbar) hinweis.appendChild(el("div", { class: "notice warn", text: "Für diese Produktgruppe sagt kein getestetes Verfahren die Mengen einzelner Kunden besser voraus als die Annahme, dass nichts bestellt wird. Die Zahlen sind eine grobe Orientierung, keine Planungsgrundlage." }));
+    if (k.stufe === "noch keine Daten") hinweis.appendChild(el("div", { class: "notice info", text: "Für diese Saison liegen noch keine Bestellungen vor (Datenstand " + datum(D.datenstand, true) + "). Angezeigt wird die Vorabprognose." }));
+    var zahlen = $("kunde-zahlen");
+    zahlen.textContent = "";
+    zahlen.appendChild(stat("Erwartete Saisonmenge", rund(k.schaetzung), "Spanne " + rund(k.unten) + " bis " + rund(k.oben), true));
+    zahlen.appendChild(stat("Bisher bestellt", rund(k.bestellt)));
+    zahlen.appendChild(stat("Noch erwartet", rund(k.rest)));
+    var q = stat("Aussagequalität", "", k.fehler === null ? "zu wenige frühere Saisons" : "Abweichung früher " + pct(k.fehler) + " über " + k.testsaisons + " Saisons");
+    q.querySelector(".value").replaceWith(el("div", { style: "margin:6px 0" }, [el("span", { class: pillClass(k.qualitaet), text: k.qualitaet })]));
+    zahlen.appendChild(q);
+    $("kunde-text").textContent = "Vorabprognose mit dem Verfahren „" + g.verfahren + "“: " + g.verfahren_text;
+    barChart($("chart-historie"), k.historie.map(function (s) { return { label: s.saison, wert: s.eier, tipp: s.saison + ": " + rund(s.eier) + " Eier" }; }));
+    barChart($("chart-fenster"), k.fenster.map(function (f) { return { label: datum(f.von) + "|bis " + datum(f.bis), wert: f.eier, tipp: datum(f.von) + " bis " + datum(f.bis) + ": " + rund(f.eier) + " Eier" }; }));
+    table($("fenster-tabelle"), [{ t: "Zeitfenster" }, { t: "erwartete Eier", num: true }, { t: "in früheren Saisons dort bestellt", num: true }],
+      k.fenster.map(function (f) { return { cells: [datum(f.von, true) + " bis " + datum(f.bis, true), rund(f.eier), f.bestellt_in + " von " + f.von_saisons] }; }));
+    var rueck = $("rueckblick");
+    rueck.textContent = "";
+    if (!k.rueckblick.length) {
+      rueck.appendChild(el("p", { class: "muted", text: "Dieser Kunde gehörte in früheren Saisons nicht zu den ausgewählten Kunden." }));
+    } else {
+      var maxValue = 0;
+      k.rueckblick.forEach(function (s) { maxValue = Math.max(maxValue, s.ist); s.punkte.forEach(function (p) { maxValue = Math.max(maxValue, p.wert); }); });
+      maxValue = niceMax(maxValue);
+      var linien = [];
+      k.rueckblick.forEach(function (s) {
+        var card = el("div", { class: "card" });
+        card.appendChild(el("h3", { text: "Saison " + s.saison }));
+        var box = el("div", { class: "chart" });
+        card.appendChild(box);
+        rueck.appendChild(card);
+        linien.push(function () { lineChart(box, s, maxValue); });
+      });
+      linien.forEach(function (draw) { draw(); });
+    }
+    $("liste-titel").textContent = "Alle ausgewählten Kunden: " + g.name;
+    table($("kunden-tabelle"), [{ t: "Rang", num: true }, { t: "Kunde" }, { t: "Typ" }, { t: "Prognose Eier", num: true }, { t: "Spanne", num: true }, { t: "wichtigstes Zeitfenster" }, { t: "Qualität" }],
+      g.kunden.map(function (c, i) {
+        var main = c.fenster.reduce(function (best, f) { return !best || f.eier > best.eier ? f : best; }, null);
+        var button = el("button", { class: "link", text: c.nummer });
+        button.addEventListener("click", function () { state.kunde = i; renderCustomers(); document.getElementById("kunden").scrollIntoView(); window.scrollTo(0, 0); });
+        return { cls: i === state.kunde ? "selected" : "", cells: [String(c.rang), button, c.typ, rund(c.schaetzung), rund(c.unten) + " bis " + rund(c.oben), main ? datum(main.von) + " bis " + datum(main.bis) : "–", c.qualitaet] };
+      }));
+  }
+
+  /* Wechselkunden */
+  function renderSwitchers() {
+    var list = D.wechselkunden;
+    var anteil = D.wechsel_anteil;
+    var weitere = list.length - 1;
+    $("wechsel-text").textContent = "Die Änderungen bei Artikel 44 von Saison zu Saison gehen vor allem auf einmalige Großaufträge zurück (rund " + pct(anteil.einmalig) + "). Sie lassen sich weder aus den Daten noch durch eine Nachfrage bei den Wechselkunden vorhersehen. Rund " + pct(anteil.groesster_wechsler) + " gehen auf Kunde " + list[0].kunde + " zurück, der zwischen gefärbten Bio-Eiern (Artikel 44) und Lohnfärben wechselt. Dieser eine Anruf vor der Saison lohnt sich: „Kaufen Sie gefärbte Eier oder bringen Sie eigene?“ Bei " + (weitere === 2 ? "den zwei" : "den " + weitere) + " weiteren Kunden (zusammen rund " + pct(anteil.weitere_wechsler) + ") geht es nur um kleine Mengen, dort ist die Nachfrage optional. Eine Nachfrage klärt also nur einen Teil der Unsicherheit.";
+    if (!list.length) return;
+    var seasons = list[0].saisons.join(", ");
+    table($("wechsel-tabelle"), [{ t: "Kunde" }, { t: "Artikel 44 (" + seasons + ")", num: true }, { t: "Lohnfärben (" + seasons + ")", num: true }, { t: "Höchstmenge Artikel 44 seit 2016/17", num: true }, { t: "Nachfrage" }],
+      list.map(function (c, i) {
+        return { cells: [c.kunde, c.eigen.map(rund).join(" / "), c.lohn.map(rund).join(" / "), rund(c.hoechstmenge), i === 0 ? "empfohlen" : "optional"] };
+      }));
+  }
+
+  /* Bereiche */
+  var tabs = ["ueberblick", "kunden", "wechsel", "hilfe"];
+  var rendered = {};
+  function showTab(name) {
+    tabs.forEach(function (t) {
+      $(t).hidden = t !== name;
+      $("tab-" + t).setAttribute("aria-selected", String(t === name));
+    });
+    // Diagramme messen ihre Breite und werden erst im sichtbaren Bereich gezeichnet.
+    if (name === "ueberblick") renderOverview();
+    if (name === "kunden") renderCustomers();
+    if (name === "wechsel" && !rendered.wechsel) { renderSwitchers(); rendered.wechsel = true; }
+    window.scrollTo(0, 0);
+  }
+  tabs.forEach(function (t) { $("tab-" + t).addEventListener("click", function () { showTab(t); }); });
+  $("kunden-wahl").addEventListener("change", function (event) { state.kunde = Number(event.target.value); renderCustomers(); });
+  var timer;
+  window.addEventListener("resize", function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (!$("ueberblick").hidden) renderOverview();
+      if (!$("kunden").hidden) renderCustomers();
+    }, 150);
+  });
+  $("stand").textContent = "Stand " + datum(D.erstellt, true) + ", Bestelldaten bis " + datum(D.datenstand, true) + ". Je Produktgruppe die " + D.k + " umsatzstärksten Kunden.";
+  renderOverview();
+})();
+</script>
+</body>
+</html>

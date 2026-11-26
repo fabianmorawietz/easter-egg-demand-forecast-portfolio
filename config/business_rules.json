@@ -1,0 +1,26 @@
+{
+  "default_eggs_per_unit": 360,
+  "eggs_per_unit_by_article_number": {},
+  "season_start_month": 9,
+  "season_start_day": 1,
+  "last_selling_day_offset_days": 3,
+  "purchase_decision_weeks_before_easter": 3,
+  "ripening_days": 14,
+  "sales_document_prefixes": ["RE", "LI"],
+  "product_groups": {
+    "bunte_eier_44": ["44"],
+    "bunte_eier_34_20": ["34", "20"],
+    "lohnfaerben": ["50", "43"]},
+  "product_group_description_filters": {
+    "lohnfaerben": "(?i)lohnf"},
+  "product_group_labels": {
+    "bunte_eier_44": "Bunte Eier 44",
+    "bunte_eier_34_20": "Bunte Eier 34+20",
+    "lohnfaerben": "Lohnfärben 50+43"},
+  "forecast_product_groups": ["bunte_eier_44", "bunte_eier_34_20", "lohnfaerben"],
+  "key_customer_count": 25,
+  "excluded_customers": {
+    "00000": "Platzhalter für die eigene Kundennummer der Färberei: interne Buchungen, kein Kunde"
+  },
+  "purchase_relevant_product_groups": ["bunte_eier_44", "bunte_eier_34_20"]
+}
